@@ -29,7 +29,8 @@ const SYSTEM_SECRET_KEYS=new Set(['SMS_AUTH','TWILIO_TOKEN','IDENTITY_API_TOKEN'
 const SYSTEM_PROVIDER_KEYS=['SMS_PROVIDER','SMS_URL','SMS_AUTH','SMS_FROM','TWILIO_SID','TWILIO_TOKEN','TWILIO_FROM','TWILIO_API_BASE_URL','IDENTITY_VERIFY_URL','IDENTITY_API_TOKEN'];
 const systemProviderSettings=()=>Object.fromEntries(q('select key,value,encrypted from system_provider_settings').map(row=>[row.key,row.encrypted?decryptSetting(row.value):row.value]));
 const authSmsSettings=()=>{const settings=systemProviderSettings();return Object.fromEntries(SYSTEM_PROVIDER_KEYS.filter(k=>k.startsWith('SMS_')||k.startsWith('TWILIO_')).map(k=>[k,settings[k]||'']))};
-const passengerSignupVerificationRequired=()=>String(process.env.PASSENGER_SIGNUP_VERIFICATION||'required').trim().toLowerCase()!=='disabled';
+const otpVerificationRequired=()=>String(process.env.OTP_VERIFICATION||'required').trim().toLowerCase()!=='disabled';
+const passengerSignupVerificationRequired=()=>otpVerificationRequired()&&String(process.env.PASSENGER_SIGNUP_VERIFICATION||'required').trim().toLowerCase()!=='disabled';
 const configuredAppBaseUrl=String(process.env.APP_BASE_URL||'').trim(),isLoopbackBaseUrl=value=>{const hostname=new URL(value).hostname;return hostname=='localhost'||hostname=='[::1]'||hostname=='::1'||/^127\./.test(hostname)||hostname=='0.0.0.0'},renderBaseUrl=String(process.env.RENDER_EXTERNAL_URL||'').trim(),railwayDomain=String(process.env.RAILWAY_PUBLIC_DOMAIN||'').trim(),railwayBaseUrl=railwayDomain?(/^https?:\/\//i.test(railwayDomain)?railwayDomain:`https://${railwayDomain}`):'',configuredPublicBaseUrl=configuredAppBaseUrl&&!isLoopbackBaseUrl(configuredAppBaseUrl)?configuredAppBaseUrl:'';
 const PUBLIC_BASE_URL=(configuredPublicBaseUrl||renderBaseUrl||railwayBaseUrl).trim().replace(/\/+$/,'');
 const publicBaseUrl=PUBLIC_BASE_URL?new URL(PUBLIC_BASE_URL):null;
@@ -329,6 +330,7 @@ api.use((req,res,n)=>{try{limit('api:'+req.ip,+process.env.API_PER_MIN||600,6e4)
 api.post('/auth/request-otp',H(async req=>{const phone=normalizePhone(req.body.phone),name=String(req.body.name||'').trim(),role=req.body.role;if(!phone)E(400,'Invalid phone number');limit('ip:'+req.ip,20,36e5);limit('ph:'+phone,3,6e5);
  let user=one('select id,tenant_id,station_id,role,verified,pin_hash,deleted_at from users where phone=?',phone),purpose=req.body.purpose|| (user?'verify':'register');if(user?.deleted_at)E(403,'This account has been deactivated');
  if(!['register','verify','reset-pin'].includes(purpose))E(400,'Invalid OTP purpose');
+ if(!otpVerificationRequired())return{ok:1,verificationRequired:false};
  if(purpose=='register'&&!passengerSignupVerificationRequired())E(409,'Passenger signup verification is temporarily disabled; use the current registration form.');
  if(purpose=='reset-pin'&&!user)return{ok:1};
  if(purpose=='register'&&user&&(user.verified||user.pin_hash))E(409,'Account already exists. Sign in or use PIN recovery.');
@@ -353,6 +355,18 @@ api.post('/auth/login',SH(req=>{const phone=normalizePhone(req.body.phone),pin=S
  if(portal&&!(portal=='manager'?['manager','accountant'].includes(u.role):u.role==portal))E(403,'This account belongs to a different portal');
  run('update users set pin_fails=0,locked_until=0 where id=?',u.id);return issueSession(req,u)}));
 api.post('/auth/verify-otp',SH(async req=>{const phone=normalizePhone(req.body.phone),code=req.body.code,pin=req.body.pin;limit('v:'+req.ip,30,36e5);if(!phone)E(400,'Invalid phone number');const u=one('select * from users where phone=?',phone),o=one('select * from otps where phone=?',phone);
+ if(!otpVerificationRequired()){
+  const purpose=req.body.purpose||'reset-pin';
+  if(purpose==='reset-pin'){
+   if(!u||u.deleted_at)E(401,'Invalid account');
+   const p=pin===undefined||pin===null?'':String(pin).trim();
+   if(p.length<6)E(400,'A PIN of at least 6 characters is required');
+   run('update users set pin_hash=?,pin_fails=0,locked_until=0 where id=?',hashPin(p),u.id);
+   run('delete from otps where phone=?',phone);
+   return issueSession(req,u,'auth.reset-pin.unverified');
+  }
+  E(409,'OTP verification is temporarily disabled; use the current registration form.');
+ }
  if(o?.purpose=='register'&&!passengerSignupVerificationRequired())E(409,'Passenger signup verification is temporarily disabled; use the current registration form.');
  if(!u||u.deleted_at||!o||o.exp<Date.now())E(401,'Invalid or expired code');if(u.locked_until>Date.now()&&o.purpose!='reset-pin')E(423,'Account locked, try again later');
  if(o.attempts>=5){run('delete from otps where phone=?',phone);E(401,'Too many wrong codes; request a new one')}
@@ -369,7 +383,7 @@ api.post('/auth/verify-otp',SH(async req=>{const phone=normalizePhone(req.body.p
   run('update users set pin_hash=?,pin_fails=0,locked_until=0 where id=?',hashPin(p),u.id);
  }else if(p){run('update users set pin_hash=?,pin_fails=0,locked_until=0 where id=?',hashPin(p),u.id);}
  run('delete from otps where phone=?',phone);run('update users set pin_fails=0,locked_until=0,verified=1 where id=?',u.id);return issueSession(req,u)}));
-api.get('/registration-options',H(()=>({stations:q('select s.id,s.name,s.code,s.tenant_id from stations s order by s.name'),tenants:q('select id,name from tenants order by name'),organizations:q('select o.id,o.name,ot.tenant_id from organizations o join org_tenants ot on ot.organization_id=o.id order by o.name'),payPartners:(process.env.EGANOW_MOMO_PARTNERS||'MTNGH,ATGH,TCELGH').split(',').map(x=>x.trim()).filter(Boolean),passengerSignupVerificationRequired:passengerSignupVerificationRequired()})));
+api.get('/registration-options',H(()=>({stations:q('select s.id,s.name,s.code,s.tenant_id from stations s order by s.name'),tenants:q('select id,name from tenants order by name'),organizations:q('select o.id,o.name,ot.tenant_id from organizations o join org_tenants ot on ot.organization_id=o.id order by o.name'),payPartners:(process.env.EGANOW_MOMO_PARTNERS||'MTNGH,ATGH,TCELGH').split(',').map(x=>x.trim()).filter(Boolean),otpVerificationRequired:otpVerificationRequired(),passengerSignupVerificationRequired:passengerSignupVerificationRequired()})));
 const invitationByToken=token=>{if(!/^[a-f0-9]{64}$/.test(String(token||'')))return null;return one(`select i.*,s.name station_name,t.name tenant_name,o.name organization_name from onboarding_invitations i join stations s on s.id=i.station_id join tenants t on t.id=i.tenant_id left join organizations o on o.id=i.organization_id where i.token_hash=?`,sha('invite:'+token))};
 const invitationLinkByToken=token=>{if(!/^[a-f0-9]{64}$/.test(String(token||'')))return null;return one(`select i.*,s.name station_name,t.name tenant_name,o.name organization_name from onboarding_invitation_links i join stations s on s.id=i.station_id join tenants t on t.id=i.tenant_id left join organizations o on o.id=i.organization_id where i.token_hash=?`,sha('invite:'+token))};
 const invitationForLinkApplicant=(link,phone,create=false)=>{
@@ -398,7 +412,7 @@ const validateApplication=(inv,body)=>{
  if(files.reduce((sum,doc)=>sum+doc.buffer.length,0)>8e6)E(400,'Combined document uploads must be under 8MB');
  return{name,form,documents:files}
 };
-const verifyInvitationOtp=(inv,phone,code)=>{const otp=one('select * from otps where phone=?',phone);if(!otp||otp.purpose!='invite:'+inv.id||otp.exp<Date.now())E(401,'Invalid or expired code');if(otp.attempts>=5){run('delete from otps where phone=?',phone);E(401,'Too many wrong codes; request a new one')}if(otp.code!=sha(phone+String(code))){run('update otps set attempts=attempts+1 where phone=?',phone);E(401,'Invalid or expired code')}run('delete from otps where phone=?',phone)};
+const verifyInvitationOtp=(inv,phone,code)=>{if(!otpVerificationRequired())return;const otp=one('select * from otps where phone=?',phone);if(!otp||otp.purpose!='invite:'+inv.id||otp.exp<Date.now())E(401,'Invalid or expired code');if(otp.attempts>=5){run('delete from otps where phone=?',phone);E(401,'Too many wrong codes; request a new one')}if(otp.code!=sha(phone+String(code))){run('update otps set attempts=attempts+1 where phone=?',phone);E(401,'Invalid or expired code')}run('delete from otps where phone=?',phone)};
 api.get('/onboarding/invitations/:token',H(req=>{const link=invitationLinkByToken(req.params.token);if(link){inviteTokenUsable(link,link.use_count>0);return{role:link.role,station:link.station_name,tenant:link.tenant_name,organization:link.organization_name,applicationExists:false}}const inv=invitationByToken(req.params.token),app=inv&&invitationApplication(inv.id);inviteTokenUsable(inv,app);return{role:inv.role,station:inv.station_name,tenant:inv.tenant_name,organization:inv.organization_name,applicationExists:!!app}}));
 api.post('/onboarding/invitations/:token/request-otp',H(async req=>{
  const phone=normalizePhone(req.body.phone);if(!phone)E(400,'Enter a valid phone number');
@@ -407,6 +421,7 @@ api.post('/onboarding/invitations/:token/request-otp',H(async req=>{
  if(inv?.applicant_phone&&inv.applicant_phone!=phone)E(403,'This invitation is already bound to another phone number');
  if(app&&app.phone!=phone)E(403,'This application is bound to another phone number');
  if(!app&&one('select 1 x from users where phone=?',phone))E(409,'This phone number already belongs to an account');
+ if(!otpVerificationRequired())return{ok:1,applicationExists:!!app,verificationRequired:false};
  const tenantId=target.tenant_id,messaging=tenantProviderSettings(tenantId);
  if(!messaging.SMS_PROVIDER)E(503,'SMS is not configured for this tenant. Contact the tenant administrator.');
  const invitationKey=link?`link:${link.id}`:`legacy:${inv.id}`;
