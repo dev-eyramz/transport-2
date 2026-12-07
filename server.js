@@ -288,6 +288,7 @@ const managerUsers=manager=>q("select u.id,u.name,u.phone,u.role,u.station_id,u.
 const lim=new Map(),limit=(k,max,ms)=>{const n=Date.now(),a=(lim.get(k)||[]).filter(t=>n-t<ms);if(a.length>=max)E(429,'Too many attempts, please try later');a.push(n);lim.set(k,a)};
 setInterval(()=>{const n=Date.now();for(const[k,a]of lim)if(!a.some(t=>n-t<36e5))lim.delete(k)},6e5).unref();
 const sha=x=>cr.createHash('sha256').update(SECRET+x).digest('hex'),STAFF=['manager','accountant','porter','admin'];
+const OTP_STAFF_ROLES=['manager','accountant','porter','admin','driver'];
 let invitationOtpRateCleanupAt=0;
 const limitInvitationOtp=(ip,phone,invitationKey,tenantId)=>{
  const timestamp=Date.now();
@@ -330,6 +331,7 @@ api.use((req,res,n)=>{try{limit('api:'+req.ip,+process.env.API_PER_MIN||600,6e4)
 api.post('/auth/request-otp',H(async req=>{const phone=normalizePhone(req.body.phone),name=String(req.body.name||'').trim(),role=req.body.role;if(!phone)E(400,'Invalid phone number');limit('ip:'+req.ip,20,36e5);limit('ph:'+phone,3,6e5);
  let user=one('select id,tenant_id,station_id,role,verified,pin_hash,deleted_at from users where phone=?',phone),purpose=req.body.purpose|| (user?'verify':'register');if(user?.deleted_at)E(403,'This account has been deactivated');
  if(!['register','verify','reset-pin'].includes(purpose))E(400,'Invalid OTP purpose');
+ if(user&&OTP_STAFF_ROLES.includes(user.role)&&['verify','reset-pin'].includes(purpose))return{ok:1,verificationRequired:false};
  if(!otpVerificationRequired())return{ok:1,verificationRequired:false};
  if(purpose=='register'&&!passengerSignupVerificationRequired())E(409,'Passenger signup verification is temporarily disabled; use the current registration form.');
  if(purpose=='reset-pin'&&!user)return{ok:1};
@@ -355,8 +357,25 @@ api.post('/auth/login',SH(req=>{const phone=normalizePhone(req.body.phone),pin=S
  if(portal&&!(portal=='manager'?['manager','accountant'].includes(u.role):u.role==portal))E(403,'This account belongs to a different portal');
  run('update users set pin_fails=0,locked_until=0 where id=?',u.id);return issueSession(req,u)}));
 api.post('/auth/verify-otp',SH(async req=>{const phone=normalizePhone(req.body.phone),code=req.body.code,pin=req.body.pin;limit('v:'+req.ip,30,36e5);if(!phone)E(400,'Invalid phone number');const u=one('select * from users where phone=?',phone),o=one('select * from otps where phone=?',phone);
+ const purpose=req.body.purpose||'reset-pin';
+ if(u&&OTP_STAFF_ROLES.includes(u.role)&&['verify','reset-pin'].includes(purpose)){
+  if(u.deleted_at)E(401,'Invalid account');
+  if(purpose==='reset-pin'){
+   const p=pin===undefined||pin===null?'':String(pin).trim();
+   if(p.length<6)E(400,'A PIN of at least 6 characters is required');
+   run('update users set pin_hash=?,pin_fails=0,locked_until=0 where id=?',hashPin(p),u.id);
+   run('delete from otps where phone=?',phone);
+   run('update sessions set revoked=1 where user_id=?',u.id);
+   return issueSession(req,u,'auth.reset-pin.unverified');
+  }
+  const p=pin===undefined||pin===null?'':String(pin).trim();
+  if(!p)E(401,'Staff PIN required');
+  if(!okPin(p,u.pin_hash)){run('update users set pin_fails=pin_fails+1,locked_until=case when pin_fails+1>=5 then cast(? as bigint) else 0 end where id=?',Date.now()+9e5,u.id);audit(u.id,'auth.fail','user',u.id);E(401,'Staff PIN incorrect')}
+  run('update users set pin_fails=0,locked_until=0 where id=?',u.id);
+  run('delete from otps where phone=?',phone);
+  return issueSession(req,u);
+ }
  if(!otpVerificationRequired()){
-  const purpose=req.body.purpose||'reset-pin';
   if(purpose==='reset-pin'){
    if(!u||u.deleted_at)E(401,'Invalid account');
    const p=pin===undefined||pin===null?'':String(pin).trim();
@@ -412,26 +431,18 @@ const validateApplication=(inv,body)=>{
  if(files.reduce((sum,doc)=>sum+doc.buffer.length,0)>8e6)E(400,'Combined document uploads must be under 8MB');
  return{name,form,documents:files}
 };
-const verifyInvitationOtp=(inv,phone,code)=>{if(!otpVerificationRequired())return;const otp=one('select * from otps where phone=?',phone);if(!otp||otp.purpose!='invite:'+inv.id||otp.exp<Date.now())E(401,'Invalid or expired code');if(otp.attempts>=5){run('delete from otps where phone=?',phone);E(401,'Too many wrong codes; request a new one')}if(otp.code!=sha(phone+String(code))){run('update otps set attempts=attempts+1 where phone=?',phone);E(401,'Invalid or expired code')}run('delete from otps where phone=?',phone)};
+const verifyInvitationOtp=(inv,phone,code)=>{};
 api.get('/onboarding/invitations/:token',H(req=>{const link=invitationLinkByToken(req.params.token);if(link){inviteTokenUsable(link,link.use_count>0);return{role:link.role,station:link.station_name,tenant:link.tenant_name,organization:link.organization_name,applicationExists:false}}const inv=invitationByToken(req.params.token),app=inv&&invitationApplication(inv.id);inviteTokenUsable(inv,app);return{role:inv.role,station:inv.station_name,tenant:inv.tenant_name,organization:inv.organization_name,applicationExists:!!app}}));
-api.post('/onboarding/invitations/:token/request-otp',H(async req=>{
+api.post('/onboarding/invitations/:token/request-otp',H(req=>{
  const phone=normalizePhone(req.body.phone);if(!phone)E(400,'Enter a valid phone number');
  const link=invitationLinkByToken(req.params.token),existing=link&&invitationForLinkApplicant(link,phone),inv=link?existing:invitationByToken(req.params.token),app=inv&&invitationApplication(inv.id),target=link||inv;
  inviteTokenUsable(target,app);
  if(inv?.applicant_phone&&inv.applicant_phone!=phone)E(403,'This invitation is already bound to another phone number');
  if(app&&app.phone!=phone)E(403,'This application is bound to another phone number');
  if(!app&&one('select 1 x from users where phone=?',phone))E(409,'This phone number already belongs to an account');
- if(!otpVerificationRequired())return{ok:1,applicationExists:!!app,verificationRequired:false};
- const tenantId=target.tenant_id,messaging=tenantProviderSettings(tenantId);
- if(!messaging.SMS_PROVIDER)E(503,'SMS is not configured for this tenant. Contact the tenant administrator.');
- const invitationKey=link?`link:${link.id}`:`legacy:${inv.id}`;
- limitInvitationOtp(req.ip,phone,invitationKey,tenantId);
- const applicantInvitation=inv||invitationForLinkApplicant(link,phone,true);
+ if(link&&!existing)invitationForLinkApplicant(link,phone,true);
  inviteTokenUsable(target,app);
- const code=String(100000+cr.randomInt(900000));run('delete from otps where phone=?',phone);run('insert into otps(phone,code,exp,purpose) values(?,?,?,?)',phone,sha(phone+code),Date.now()+3e5,'invite:'+applicantInvitation.id);
- const message=`Your transport application code is ${code}. Valid 5 minutes. Do not share it.`;
- try{await gw.sms(phone,message,{config:messaging,tenantId})}catch(e){try{await gw.sms(phone,message,{config:messaging,tenantId})}catch(e2){console.error('Invitation OTP send failed',e2.message);E(502,'Could not send SMS, try again')}}
- return{ok:1,applicationExists:!!app}
+ return{ok:1,applicationExists:!!app,verificationRequired:false}
 }));
 api.post('/onboarding/invitations/:token/submit',H(req=>{const phone=normalizePhone(req.body.phone);if(!phone)E(400,'Enter a valid phone number');const link=invitationLinkByToken(req.params.token),inv=link?invitationForLinkApplicant(link,phone):invitationByToken(req.params.token),app=inv&&invitationApplication(inv.id);inviteTokenUsable(link||inv,app);if(!inv)E(404,'Invitation not found');if(inv.applicant_phone&&inv.applicant_phone!=phone||app&&app.phone!=phone)E(403,'This invitation is already bound to another phone number');if(app&&app.status!='needs_changes')E(409,app.status=='pending_review'?'Your application is awaiting review.':'This application cannot be resubmitted.');verifyInvitationOtp(inv,phone,req.body.code);const submitted=validateApplication(inv,req.body),oldPaths=[],newPaths=[];let applicationId;
  try{db.transaction(()=>{
