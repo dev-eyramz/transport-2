@@ -42,6 +42,10 @@
     if(app)app.scrollTo?.({top:0,behavior:'smooth'});
   }
 
+  function firstAvailableCategory(categories,preferred=activeCategory){
+    return categories.has(preferred)?preferred:navItems.find(([category])=>categories.has(category))?.[0]||'overview';
+  }
+
   function buildNav(container,mobile=false){
     container.replaceChildren();
     const visible=mobile?navItems.slice(0,5):navItems;
@@ -107,6 +111,7 @@
     if(document.querySelector('.passenger-dashboard')){
       cards.forEach(card=>{if(card.dataset.workspaceCategory==='fleet'||card.dataset.workspaceCategory==='network')card.dataset.workspaceCategory='dispatch'});
     }
+    activeCategory=firstAvailableCategory(new Set(cards.map(card=>card.dataset.workspaceCategory)));
     setActiveCategory(activeCategory);
   }
 
