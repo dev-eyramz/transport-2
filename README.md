@@ -7,6 +7,18 @@ Implements v1.1 policies: manager-controlled driver availability, mandatory week
 Architecture: server.js modules = auth, bookings, recurring, fleet, dispatch, manager, admin; SQLite constraints (unique refs/occurrences, partial unique index = one active assignment per booking, CHECKs). Frontend: public/index.html (vanilla, Bootstrap CDN, mobile first).
 Not included: SignalR-style push (UI polls every 20s), password login.
 
+## Workspace UI
+- The redesigned workspace replaces the Bootstrap dashboard shell with `public/ui.css` and `public/shell.js`.
+- Desktop uses a persistent role-aware sidebar and one active operational panel. Mobile uses a bottom navigation bar and stacked table cards.
+- The Appearance panel saves theme, accent, font, text size, density, shape, content width, table rows per page, and high contrast on the current device.
+- Approvals use the existing maker/checker server permissions. The UI provides a review inbox and approval trail, while self-approval remains blocked server-side.
+
+## Insurance fulfillment and private-ride settlement
+- Migration `022_insurance_fulfillment_and_private_settlement.sql` adds insurer fulfillment records and private-ride direct-payment settlements.
+- Insured bookings create a pending fulfillment queue record. Platform administrators configure `INSURANCE_FULFILLMENT_URL` and `INSURANCE_FULFILLMENT_TOKEN` in system provider settings. In production both must use HTTPS.
+- Insurer portals can submit or cancel pending fulfillments. A successful HTTPS provider response can return `policyNumber`, `reference`, or `certificateUrl`; provider responses without an issued policy remain `Submitted`.
+- Accepted private-ride requests create a direct-payment settlement. Private drivers can record payment method/reference and complete settlement. Passengers can dispute a pending or paid settlement.
+
 ## v1.2 additions
 - PATCH `/bookings/:id` (re-queues and reallocates; assigned seats are released), PATCH `/recurring/:id` (applies to unconfirmed weeks only), manager `POST /manager/bookings/:id/no-show` (before departure).
 - Config per global / `station:ID` / `route:ID` (route overrides station overrides global): `cutoff_min`, `cancel_deadline_min`, `confirm_hours_before` (default 78 = Fri 18:00 before Monday), `surge_seats`, `surge_wait`, `max_vehicles`. `PUT /config` (admin for global; managers within their scope).
@@ -71,6 +83,11 @@ PostgreSQL backups use `pg_dump` custom archives and are verified with `pg_resto
 - Tenant Eganow settings are used for collections, payouts, and fee collections. See [docs/OPS.md](docs/OPS.md) for reconciliation procedures.
 - The Accounting ledger adds an append-only, double-entry GHS journal: digital fares are driver payables, allocated fees are credited separately to Platform, Tenant, or Organization revenue accounts based on the recipient (not the payer), successful payouts/fee collections and cash-trip fee receivables are posted automatically, and approved waivers/manual settlements are recorded. A tenant or organization may fund a platform fee; that income still credits Platform revenue. Admins see the consolidated books; accountants see their assigned station, tenant, or organization scope. The ledger card includes account balances, income/expense summaries, reconciliation alerts, CSV exports, and manual operating-expense entries with reversal support. This management ledger is not a substitute for professional review of tax, statutory, or entity-specific accounting treatment.
 
+## v1.7 – travel insurance, passenger safety, and private rides
+- Insurers can create and publish travel-insurance products and per-passenger prices. Station managers configure a product by route and travel date, either as a required cover enforced at booking or as an optional add-on. The premium is included in booking totals and saved with the booking; digital booking collections credit the insurance-premium liability account. Policy issuance/certificates and insurer settlement require a separate insurer fulfillment integration and are not implemented.
+- Passengers can save their date of birth, Ghana Card number, and next-of-kin contact details in a safety profile. Ghana Card numbers are encrypted at rest, included in the passenger's account export, and removed on account deletion. Drivers and in-scope station staff can view trip-linked safety details only when granted the `passenger.safety.read` permission; access is audited.
+- Platform admins provision private-driver accounts and verify their vehicle profiles. Verified private drivers can publish available seats, an ordered route, departure time, and per-seat fare; passengers discover these offers on the existing passenger page. Matching-route requests are accepted immediately when seats remain; off-route requests wait for explicit driver approval. These rides are independent of station dispatch, and payment is arranged directly between the passenger and driver.
+
 ## Tenant stations, organizations, and fee allocation
 - A tenant represents a major station/location; terminals belong to that tenant. Organizations/unions can operate across one or more tenants.
 - Organizations own routes and set fares. An organization can serve the same origin/destination pair as another organization. Tenant managers add terminals; organization managers create routes and fares.
@@ -86,7 +103,7 @@ PostgreSQL backups use `pg_dump` custom archives and are verified with `pg_resto
 
 ## Platform administration
 - Platform admins have a dedicated settings panel for Eganow, Twilio/HTTP SMS, WhatsApp and SMTP configuration, and existing user/station setup. Provider credentials are encrypted in SQLite with AES-256-GCM using a key derived from `APP_SECRET`; the API only reports whether a secret is configured. Keep `APP_SECRET` unchanged while encrypted settings exist and back up the database securely.
-- Platform-wide OTP SMS and Ghana Card verification are configured in the system provider settings. The identity connector sends `POST {idType:"GHANA_CARD", idNumber, fullName, phone}` with a Bearer token and expects JSON `{verified:true|false}`. Use an approved provider endpoint; production endpoints must use HTTPS. The card number and provider response are not persisted. Platform secrets are encrypted at rest and are only reported as configured/not configured.
+- Platform-wide OTP SMS and Ghana Card verification are configured in the system provider settings. The identity connector sends `POST {idType:"GHANA_CARD", idNumber, fullName, phone}` with a Bearer token and expects JSON `{verified:true|false}`. Use an approved provider endpoint; production endpoints must use HTTPS. The registration verifier does not retain its request or response; a passenger-provided safety profile separately stores the Ghana Card number encrypted at rest and exposes it only to the passenger and staff with the safety-data permission. Platform secrets are encrypted at rest and are only reported as configured/not configured.
 - Tenant provider settings entered in Admin > API settings are encrypted where secret and persist in SQLite. In production, provider URLs must use HTTPS. The system payload defaults `EGANOW_DEFAULT_COUNTRY_CODE`, `EGANOW_DEFAULT_LANGUAGE`, and `EGANOW_MOMO_PARTNERS` can be set in the environment. On ephemeral hosts such as Render Free, database settings can be lost when the service restarts; use persistent storage.
 - Fee percentage settings are maintained in the admin “Fees & charges” card and apply to new bookings only. Fee payer shares are configured separately by platform, tenant, or organization scope. The quote endpoint and passenger screens expose one total rather than a breakdown.
 - SMTP settings can be managed by an admin, but user notifications are currently delivered through the SMS/WhatsApp notification pipeline; email delivery is not yet attached to user accounts.

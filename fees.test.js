@@ -45,3 +45,13 @@ test('loading fees are included in totals and round to pesewas', () => {
     loading_fee_pesewas: 75,
   }), 1150);
 });
+
+test('insurance premiums are included in booking totals', () => {
+  assert.equal(totalDue({
+    fare_pesewas: 1000,
+    station_fee_pesewas: 50,
+    platform_fee_pesewas: 25,
+    loading_fee_pesewas: 75,
+    insurance_premium_pesewas: 750,
+  }), 1900);
+});

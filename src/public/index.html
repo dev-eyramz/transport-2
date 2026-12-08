@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Community Transport booking, dispatch, fleet, and station operations workspace.">
+  <meta name="theme-color" content="#f2f6f7">
+  <meta name="color-scheme" content="light dark">
+  <script src="/theme.js"></script>
+  <title>Community Transport · Operations workspace</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/app-base.css">
+  <link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to workspace</a>
+  <div id="toast-region" class="toast-region" aria-label="Notifications"></div>
+  <dialog id="app-dialog" class="app-dialog"></dialog>
+  <div class="transport-shell">
+    <header id="hd" class="app-header" aria-label="Workspace header"></header>
+    <div id="workspace-loading" class="workspace-loading" role="status" aria-live="polite" hidden>Loading workspace...</div>
+    <main id="app" tabindex="-1"></main>
+    <footer id="off" class="network-status" role="status" aria-live="polite" hidden>You appear to be offline. Reconnect and try again.</footer>
+  </div>
+  <script src="/shell.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

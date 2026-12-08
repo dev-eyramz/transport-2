@@ -8,14 +8,15 @@
   <title>Community Transport · Operations workspace</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon.svg">
-  <link rel="stylesheet" href="/vendor/bootstrap.min.css">
   <link rel="stylesheet" href="/app-base.css">
-  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/ui.css">
 </head>
 <body class="bg-light">
   <a class="skip-link" href="#app">Skip to workspace</a>
   <div id="toast-region" class="toast-region" aria-label="Notifications"></div>
   <dialog id="app-dialog" class="app-dialog"></dialog>
+  <dialog id="appearance-dialog" class="appearance-dialog" aria-labelledby="appearance-title"></dialog>
+  <dialog id="approval-drawer" class="approval-drawer" aria-labelledby="approval-title"></dialog>
   <div class="transport-shell">
     <header id="hd" class="app-header" aria-label="Workspace header"></header>
     <div id="workspace-loading" class="workspace-loading" role="status" aria-live="polite" hidden>Loading workspace...</div>
@@ -24,5 +25,6 @@
   </div>
   <script src="/theme.js"></script>
   <script src="/app.js"></script>
+  <script src="/shell.js"></script>
 </body>
 </html>
