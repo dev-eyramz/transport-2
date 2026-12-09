@@ -42,6 +42,18 @@
     if(app)app.scrollTo?.({top:0,behavior:'smooth'});
   }
 
+  function setWorkspaceLayout(shell,active){
+    if(!shell)return;
+    if(active){
+      shell.classList.add('workspace-layout');
+      shell.classList.remove('auth-view');
+      return;
+    }
+    shell.classList.remove('workspace-layout');
+    shell.querySelector('#workspace-sidebar')?.remove();
+    shell.querySelector('.workspace-bottom-nav')?.remove();
+  }
+
   function firstAvailableCategory(categories,preferred=activeCategory){
     return categories.has(preferred)?preferred:navItems.find(([category])=>categories.has(category))?.[0]||'overview';
   }
@@ -61,9 +73,9 @@
 
   function buildSidebar(){
     const shell=document.querySelector('.transport-shell');
-    if(!shell||$('workspace-sidebar'))return;
-    shell.classList.add('workspace-layout');
-    shell.classList.remove('auth-view');
+    if(!shell)return;
+    setWorkspaceLayout(shell,true);
+    if($('workspace-sidebar'))return;
     const sidebar=document.createElement('aside');
     sidebar.id='workspace-sidebar';sidebar.className='workspace-sidebar';
     sidebar.innerHTML=`<div class="workspace-sidebar-brand"><span class="app-brand-mark" aria-hidden="true"></span><div class="app-brand-copy"><strong>Community Transport</strong><span id="workspace-sidebar-role">Workspace</span></div></div><nav class="workspace-nav" aria-label="Workspace sections"></nav><div class="workspace-sidebar-footer"><div class="maker-checker" aria-label="Workspace mode"><button type="button" data-maker-checker="maker" class="is-active">Maker</button><button type="button" data-maker-checker="checker">Checker</button></div></div>`;
@@ -170,7 +182,7 @@
       const sidebarRole=$('workspace-sidebar-role');
       if(role&&sidebarRole)sidebarRole.textContent=role;
     }else{
-      document.querySelector('.transport-shell')?.classList.remove('workspace-layout');
+      setWorkspaceLayout(document.querySelector('.transport-shell'),false);
     }
   }
 
