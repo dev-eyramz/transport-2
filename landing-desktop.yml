@@ -1,0 +1,25 @@
+- generic [ref=e1]:
+  - link "Skip to workspace" [ref=e2] [cursor=pointer]:
+    - /url: "#app"
+  - generic "Notifications"
+  - main [ref=e4]:
+    - main [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e57]: SECURE WORKSPACE ACCESS
+        - heading "Platform administrator" [level=1] [ref=e58]
+        - paragraph [ref=e59]: Sign in to continue to your Community Transport workspace.
+      - generic [ref=e60]:
+        - generic [ref=e61]: Platform administrator
+        - button "Change workspace" [ref=e62] [cursor=pointer]
+      - region "Platform administrator access" [ref=e64]:
+        - generic [ref=e65]:
+          - generic [ref=e66]:
+            - text: Phone number
+            - textbox "Phone number" [active] [ref=e67]:
+              - /placeholder: Enter your phone number
+          - generic [ref=e68]:
+            - text: PIN
+            - textbox "PIN" [ref=e69]:
+              - /placeholder: Enter your PIN
+          - button "Forgot PIN?" [ref=e71] [cursor=pointer]
+          - button "Sign in" [ref=e72] [cursor=pointer]

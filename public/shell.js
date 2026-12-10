@@ -1,17 +1,21 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const escapeText=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const navItems=[
-    ['overview','Overview','01'],
-    ['approvals','Approvals','02'],
-    ['dispatch','Dispatch','03'],
-    ['finance','Finance','04'],
-    ['fleet','Fleet & people','05'],
-    ['network','Network','06'],
-    ['reports','Reports','07'],
-    ['settings','Settings','08'],
-    ['account','Account','09']
-  ];
+  const navIcons={
+    overview:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
+    approvals:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 1-3-6.245"/><path d="m9 11 2 2 7-7"/></svg>',
+    dispatch:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-1.5-7.5A2 2 0 0 0 15.55 8H8.45a2 2 0 0 0-1.95 1.5L5 17Z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M8 8V5h8v3"/></svg>',
+    finance:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h3"/></svg>',
+    fleet:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M14 14h2a4 4 0 0 1 4 4v2"/></svg>',
+    network:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m7 7 3 3m4 4 3 3M17 7l-3 3m-4 4-3 3"/></svg>',
+    reports:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>',
+    settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.86 1.86-.06-.06A1.7 1.7 0 0 0 16 18.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V20H11.5v-.1A1.7 1.7 0 0 0 10 18.4a1.7 1.7 0 0 0-1.88.34l-.06.06-1.86-1.86.06-.06A1.7 1.7 0 0 0 6.6 15a1.7 1.7 0 0 0-1.6-1H5v-2.6h.1A1.7 1.7 0 0 0 6.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06L8.06 5.2l.06.06A1.7 1.7 0 0 0 10 5.6a1.7 1.7 0 0 0 1.5-1.6V4h2.6v.1A1.7 1.7 0 0 0 16 5.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 1.86 1.86-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.6 1h.1v2.6H21A1.7 1.7 0 0 0 19.4 15Z"/></svg>',
+    account:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>'
+  };
+  const navItems=Object.keys(navIcons).map(category=>{
+    const labels={overview:'Overview',approvals:'Approvals',dispatch:'Dispatch',finance:'Finance',fleet:'Fleet & people',network:'Network',reports:'Reports',settings:'Settings',account:'Account'};
+    return [category,labels[category],navIcons[category]];
+  });
   let activeCategory='overview',observerReady=false,shellReady=false;
 
   function cardTitle(card){
@@ -64,8 +68,7 @@
     for(const[category,label,icon]of visible){
       const button=document.createElement('button');
       button.type='button';button.dataset.category=category;button.className=mobile?'':'workspace-nav-button';
-      if(mobile)button.innerHTML=`<span class="workspace-nav-icon" aria-hidden="true">${icon}</span><span>${escapeText(label)}</span>`;
-      else button.innerHTML=`<span class="workspace-nav-icon" aria-hidden="true">${icon}</span><span>${escapeText(label)}</span>`;
+      button.innerHTML=`<span class="workspace-nav-icon" aria-hidden="true">${icon}</span><span>${escapeText(label)}</span>`;
       button.addEventListener('click',()=>setActiveCategory(category));
       container.append(button);
     }

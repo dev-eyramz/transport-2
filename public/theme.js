@@ -6,7 +6,7 @@
   const defaults={accent:'teal',font:'system',textSize:100,density:'comfortable',shape:'soft',width:'wide',rows:25,contrast:false};
   const readAppearance=()=>{try{return{...defaults,...JSON.parse(localStorage.getItem(appearanceKey)||'{}')}}catch{return{...defaults}}};
   const applyAppearance=appearance=>{
-    const accents={teal:['#087f8c','#066b75','#e7f4f3'],blue:['#315c96','#244873','#edf3fb'],green:['#28745a','#1f5d48','#edf5f1'],amber:['#9b6510','#755012','#f7f1e5'],red:['#b44d45','#8e3933','#f8ecea'],violet:['#6756a5','#504286','#f0edf8'],slate:['#526277','#3d4d61','#edf1f5']};
+    const accents={teal:['#087f72','#06685f','#e7f4f0'],blue:['#315c96','#244873','#edf3fb'],green:['#28745a','#1f5d48','#edf5f1'],amber:['#9b6510','#755012','#f7f1e5'],red:['#b44d45','#8e3933','#f8ecea'],violet:['#6756a5','#504286','#f0edf8'],slate:['#526277','#3d4d61','#edf1f5']};
     const fonts={system:'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',manrope:'Manrope, "Segoe UI", sans-serif',georgia:'Georgia, "Times New Roman", serif',atkinson:'Atkinson Hyperlegible, "Segoe UI", sans-serif',nunito:'Nunito, "Segoe UI", sans-serif',source:'Source Sans 3, "Segoe UI", sans-serif',lato:'Lato, "Segoe UI", sans-serif'};
     const accent=accents[appearance.accent]||accents.teal;
     document.documentElement.style.setProperty('--primary',accent[0]);document.documentElement.style.setProperty('--primary-strong',accent[1]);document.documentElement.style.setProperty('--accent-tint',accent[2]);

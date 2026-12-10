@@ -1,0 +1,55 @@
+- generic [active] [ref=f2e1]:
+  - link "Skip to workspace" [ref=f2e2] [cursor=pointer]:
+    - /url: "#app"
+  - generic "Notifications"
+  - main [ref=f2e4]:
+    - main [ref=f2e5]:
+      - generic [ref=f2e6]:
+        - generic [ref=f2e7]:
+          - generic [ref=f2e8]: Community Transport
+          - heading "Choose your workspace" [level=1] [ref=f2e9]
+        - paragraph [ref=f2e10]: Select a role to continue. Your account will show only the tools and records you are permitted to use.
+      - region "Available workspaces" [ref=f2e11]:
+        - button "Travel Passenger Find routes, request seats, manage bookings, safety details, and trip updates. Open" [ref=f2e12] [cursor=pointer]:
+          - generic [ref=f2e13]: Travel
+          - heading "Passenger" [level=2] [ref=f2e14]
+          - paragraph [ref=f2e15]: Find routes, request seats, manage bookings, safety details, and trip updates.
+          - generic [ref=f2e16]: Open →
+        - button "Fleet Driver View assigned trips, vehicle readiness, schedule, and fee settlements. Open" [ref=f2e17] [cursor=pointer]:
+          - generic [ref=f2e18]: Fleet
+          - heading "Driver" [level=2] [ref=f2e19]
+          - paragraph [ref=f2e20]: View assigned trips, vehicle readiness, schedule, and fee settlements.
+          - generic [ref=f2e21]: Open →
+        - button "Independent Private driver Publish spare seats and manage ride requests outside station dispatch. Open" [ref=f2e22] [cursor=pointer]:
+          - generic [ref=f2e23]: Independent
+          - heading "Private driver" [level=2] [ref=f2e24]
+          - paragraph [ref=f2e25]: Publish spare seats and manage ride requests outside station dispatch.
+          - generic [ref=f2e26]: Open →
+        - button "Station Porter Check assigned passengers in and support departing trips. Open" [ref=f2e27] [cursor=pointer]:
+          - generic [ref=f2e28]: Station
+          - heading "Porter" [level=2] [ref=f2e29]
+          - paragraph [ref=f2e30]: Check assigned passengers in and support departing trips.
+          - generic [ref=f2e31]: Open →
+        - button "Operations Operations team Manage dispatch, fleet, staff, finance, approvals, and station records. Open" [ref=f2e32] [cursor=pointer]:
+          - generic [ref=f2e33]: Operations
+          - heading "Operations team" [level=2] [ref=f2e34]
+          - paragraph [ref=f2e35]: Manage dispatch, fleet, staff, finance, approvals, and station records.
+          - generic [ref=f2e36]: Open →
+        - button "Insurance Insurance partner Publish cover products and fulfil pending policy requests. Open" [ref=f2e37] [cursor=pointer]:
+          - generic [ref=f2e38]: Insurance
+          - heading "Insurance partner" [level=2] [ref=f2e39]
+          - paragraph [ref=f2e40]: Publish cover products and fulfil pending policy requests.
+          - generic [ref=f2e41]: Open →
+        - button "Private rides Private driver Offer spare seats on your commute and review passenger requests. Continue →" [ref=f2e42] [cursor=pointer]:
+          - generic [ref=f2e43]: Private rides
+          - heading "Private driver" [level=2] [ref=f2e44]
+          - paragraph [ref=f2e45]: Offer spare seats on your commute and review passenger requests.
+          - generic [ref=f2e46]: Continue →
+        - button "Insurance Insurance partner Publish travel insurance products and pricing. Continue →" [ref=f2e47] [cursor=pointer]:
+          - generic [ref=f2e48]: Insurance
+          - heading "Insurance partner" [level=2] [ref=f2e49]
+          - paragraph [ref=f2e50]: Publish travel insurance products and pricing.
+          - generic [ref=f2e51]: Continue →
+      - generic [ref=f2e52]:
+        - generic [ref=f2e53]: Platform access
+        - button "Administrator sign in" [ref=f2e54] [cursor=pointer]: Administrator sign in →
