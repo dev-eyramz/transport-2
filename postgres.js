@@ -95,6 +95,7 @@ const normalizeSql=sql=>{
  const ignore=/^\s*insert\s+or\s+ignore\s+into\b/i.test(String(sql));
  let text=String(sql).replace(/^\s*insert\s+or\s+ignore\s+into\b/i,'INSERT INTO');
  text=text.replace(/\b([\w."]+)\s*=\s*(\?)\s+collate\s+nocase\b/ig,'lower($1)=lower($2)');
+ text=text.replace(/\bgroup_concat\(([^()]*)\)/ig,(_match,args)=>{const withSeparator=args.match(/^(.*?),\s*('(?:[^']|'')*')$/);return`string_agg(${withSeparator?withSeparator[1]:args}, ${withSeparator?withSeparator[2]:"','"})`});
  text=text.replace(/julianday\(t\.departed_at\)\s*>=\s*julianday\('now','-15 minutes'\)/ig,"t.departed_at >= to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC' - INTERVAL '15 minutes','YYYY-MM-DD\"T\"HH24:MI')");
  text=replacePlaceholders(text);
  if(ignore){const returning=text.search(/\sRETURNING\b/i);text=returning<0?text+' ON CONFLICT DO NOTHING':text.slice(0,returning)+' ON CONFLICT DO NOTHING'+text.slice(returning)}

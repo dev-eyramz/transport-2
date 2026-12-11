@@ -40,9 +40,9 @@ Transit operations desk: warm off-white work surfaces, deep green and teal route
 
 ## Navigation
 
-Workspace areas: Overview, Approvals, Dispatch, Finance, Fleet & people, Network, Reports, Settings, and Account.
+Workspace areas: Overview, Approvals, Dispatch, Finance, Fleet & people, Network, Reports, Settings, and Account. Overview is the default landing panel and links to the areas available to the signed-in role. On mobile, the fixed bottom bar keeps core areas visible and places remaining areas in More.
 
-The Maker/Checker switch opens the approvals inbox. Approval drawers preserve the existing server-side recorder/can-approve distinction.
+Review sections open the existing actionable dashboard panels; they are shortcuts, not a separate approvals inbox. Review actions remain in their work areas and preserve the existing server-side permissions and recorder/can-approve distinction.
 
 ## Responsive Rules
 

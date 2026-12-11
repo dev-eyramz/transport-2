@@ -16,7 +16,18 @@
     const labels={overview:'Overview',approvals:'Approvals',dispatch:'Dispatch',finance:'Finance',fleet:'Fleet & people',network:'Network',reports:'Reports',settings:'Settings',account:'Account'};
     return [category,labels[category],navIcons[category]];
   });
-  let activeCategory='overview',observerReady=false,shellReady=false;
+  let activeCategory='overview',observerReady=false,shellReady=false,mobileMoreListenerReady=false;
+  const mobileLabels={overview:'Overview',approvals:'Review',dispatch:'Dispatch',finance:'Finance',fleet:'People'};
+  const categoryDescriptions={
+    approvals:'Review submissions and operational items.',
+    dispatch:'Manage bookings, trips, schedules, and requests.',
+    finance:'Review fees, collections, payouts, and settlements.',
+    fleet:'Manage users, drivers, vehicles, and onboarding.',
+    network:'Manage routes, terminals, and organizations.',
+    reports:'Open reports and audit history.',
+    settings:'Configure workspace rules and permissions.',
+    account:'Manage your account and personal settings.'
+  };
 
   function cardTitle(card){
     return (card.querySelector(':scope > .card-header')?.textContent||card.querySelector('h2,h3,h4')?.textContent||'').replace(/\s+/g,' ').trim();
@@ -35,13 +46,20 @@
   }
 
   function setActiveCategory(category){
+    if(!document.querySelector(`[data-workspace-category="${category}"]`))return;
     activeCategory=category;
     document.querySelectorAll('[data-workspace-category]').forEach(panel=>{
       panel.classList.toggle('is-active',panel.dataset.workspaceCategory===category);
     });
-    document.querySelectorAll('.workspace-nav-button,.workspace-bottom-nav button').forEach(button=>{
-      button.classList.toggle('is-active',button.dataset.category===category);
+    document.querySelectorAll('[data-category]').forEach(button=>{
+      const active=button.dataset.category===category;
+      button.classList.toggle('is-active',active);
+      if(active)button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
     });
+    const overflowActive=navItems.slice(5).some(([item])=>item===category);
+    document.querySelectorAll('[data-workspace-more-toggle]').forEach(button=>button.classList.toggle('is-active',overflowActive));
+    setMobileMoreOpen(false);
     const app=$('app');
     if(app)app.scrollTo?.({top:0,behavior:'smooth'});
   }
@@ -62,16 +80,122 @@
     return categories.has(preferred)?preferred:navItems.find(([category])=>categories.has(category))?.[0]||'overview';
   }
 
+  function setMobileMoreOpen(open){
+    document.querySelectorAll('.workspace-mobile-more-menu').forEach(menu=>menu.hidden=!open);
+    document.querySelectorAll('[data-workspace-more-toggle]').forEach(button=>button.setAttribute('aria-expanded',String(open)));
+  }
+
+  function createCategoryButton(category,label,icon,mobile=false){
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.category=category;
+    button.className=mobile?'workspace-mobile-category':'workspace-nav-button';
+    button.innerHTML=`<span class="workspace-nav-icon" aria-hidden="true">${icon}</span><span>${escapeText(mobile?(mobileLabels[category]||label):label)}</span>`;
+    button.addEventListener('click',()=>setActiveCategory(category));
+    return button;
+  }
+
   function buildNav(container,mobile=false){
     container.replaceChildren();
     const visible=mobile?navItems.slice(0,5):navItems;
     for(const[category,label,icon]of visible){
-      const button=document.createElement('button');
-      button.type='button';button.dataset.category=category;button.className=mobile?'':'workspace-nav-button';
-      button.innerHTML=`<span class="workspace-nav-icon" aria-hidden="true">${icon}</span><span>${escapeText(label)}</span>`;
-      button.addEventListener('click',()=>setActiveCategory(category));
-      container.append(button);
+      container.append(createCategoryButton(category,label,icon,mobile));
     }
+    if(mobile){
+      const more=document.createElement('div');
+      more.className='workspace-mobile-more';
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='workspace-mobile-category workspace-mobile-more-toggle';
+      toggle.dataset.workspaceMoreToggle='true';
+      toggle.setAttribute('aria-controls','workspace-mobile-more-menu');
+      toggle.setAttribute('aria-expanded','false');
+      toggle.innerHTML='<span class="workspace-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span><span>More</span>';
+      const menu=document.createElement('div');
+      menu.id='workspace-mobile-more-menu';
+      menu.className='workspace-mobile-more-menu';
+      menu.hidden=true;
+      menu.setAttribute('aria-label','More workspace areas');
+      for(const[category,label,icon]of navItems.slice(5))menu.append(createCategoryButton(category,label,icon,true));
+      toggle.addEventListener('click',()=>setMobileMoreOpen(menu.hidden));
+      menu.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){setMobileMoreOpen(false);toggle.focus()}
+      });
+      if(!mobileMoreListenerReady){
+        mobileMoreListenerReady=true;
+        document.addEventListener('click',event=>{
+          if(!event.target?.closest?.('.workspace-mobile-more'))setMobileMoreOpen(false);
+        });
+      }
+      more.append(toggle,menu);
+      container.append(more);
+    }
+  }
+
+  function addWorkspaceOverview(dashboard,cards){
+    let overview=dashboard.querySelector(':scope > .workspace-overview');
+    if(!overview){
+      overview=document.createElement('section');
+      overview.className='workspace-overview workspace-panel';
+      overview.dataset.workspaceCategory='overview';
+      overview.setAttribute('aria-labelledby','workspace-overview-title');
+    }
+    const sections=navItems
+      .filter(([category])=>category!=='overview')
+      .map(([category,label])=>({category,label,count:cards.filter(card=>card.dataset.workspaceCategory===category).length}))
+      .filter(section=>section.count>0);
+    const signature=sections.map(section=>`${section.category}:${section.count}`).join('|');
+    if(overview.dataset.overviewSignature===signature)return overview;
+    overview.dataset.overviewSignature=signature;
+    overview.replaceChildren();
+    const heading=document.createElement('h2');
+    heading.id='workspace-overview-title';
+    heading.textContent='Workspace overview';
+    const description=document.createElement('p');
+    const guidance=['Choose an area to continue.'];
+    if(sections.some(section=>section.category==='fleet'))guidance.push('User management is under Fleet & people.');
+    if(sections.some(section=>section.category==='reports')&&cards.some(card=>/audit/i.test(cardTitle(card))))guidance.push('Audit history is under Reports.');
+    description.textContent=guidance.join(' ');
+    const links=document.createElement('div');
+    links.className='workspace-overview-links';
+    for(const section of sections){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='workspace-overview-link';
+      button.setAttribute('aria-label',`${section.label}. ${section.count} work section${section.count===1?'':'s'}.`);
+      const copy=document.createElement('span');
+      const name=document.createElement('strong');
+      name.textContent=section.label;
+      const detail=document.createElement('small');
+      detail.textContent=categoryDescriptions[section.category]||`${section.count} work section${section.count===1?'':'s'} available.`;
+      copy.append(name,detail);
+      const count=document.createElement('span');
+      count.className='workspace-overview-count';
+      count.textContent=String(section.count);
+      button.append(copy,count);
+      button.addEventListener('click',()=>setActiveCategory(section.category));
+      links.append(button);
+    }
+    if(!sections.length){
+      const empty=document.createElement('p');
+      empty.className='workspace-overview-empty';
+      empty.textContent='No work areas are available for this account.';
+      links.append(empty);
+    }
+    overview.append(heading,description,links);
+    const content=dashboard.querySelector(':scope > .portal-content, :scope > .manager-sections');
+    if(!overview.isConnected)dashboard.insertBefore(overview,content||null);
+    return overview;
+  }
+
+  function syncNavigationAvailability(categories){
+    document.querySelectorAll('[data-category]').forEach(button=>{
+      const available=categories.has(button.dataset.category);
+      button.disabled=!available;
+      button.setAttribute('aria-disabled',String(!available));
+    });
+    const moreAvailable=navItems.slice(5).some(([category])=>categories.has(category));
+    document.querySelectorAll('[data-workspace-more-toggle]').forEach(button=>button.disabled=!moreAvailable);
   }
 
   function buildSidebar(){
@@ -81,7 +205,7 @@
     if($('workspace-sidebar'))return;
     const sidebar=document.createElement('aside');
     sidebar.id='workspace-sidebar';sidebar.className='workspace-sidebar';
-    sidebar.innerHTML=`<div class="workspace-sidebar-brand"><span class="app-brand-mark" aria-hidden="true"></span><div class="app-brand-copy"><strong>Community Transport</strong><span id="workspace-sidebar-role">Workspace</span></div></div><nav class="workspace-nav" aria-label="Workspace sections"></nav><div class="workspace-sidebar-footer"><div class="maker-checker" aria-label="Workspace mode"><button type="button" data-maker-checker="maker" class="is-active">Maker</button><button type="button" data-maker-checker="checker">Checker</button></div></div>`;
+    sidebar.innerHTML=`<div class="workspace-sidebar-brand"><span class="app-brand-mark" aria-hidden="true"></span><div class="app-brand-copy"><strong>Community Transport</strong><span id="workspace-sidebar-role">Workspace</span></div></div><nav class="workspace-nav" aria-label="Workspace sections"></nav><div class="workspace-sidebar-footer"><button type="button" class="workspace-review-link" data-review-sections>Review sections</button></div>`;
     shell.insertBefore(sidebar,shell.firstChild);
     buildNav(sidebar.querySelector('.workspace-nav'));
     const role=document.querySelector('.workspace-role')?.textContent;
@@ -91,20 +215,14 @@
     bottom.className='workspace-bottom-nav';bottom.setAttribute('aria-label','Workspace sections');
     shell.append(bottom);buildNav(bottom,true);
 
-    sidebar.querySelectorAll('[data-maker-checker]').forEach(button=>{
-      button.addEventListener('click',()=>{
-        sidebar.querySelectorAll('[data-maker-checker]').forEach(item=>item.classList.remove('is-active'));
-        button.classList.add('is-active');
-        if(button.dataset.makerChecker==='checker')openApprovals();
-      });
-    });
+    sidebar.querySelector('[data-review-sections]').addEventListener('click',openApprovals);
   }
 
   function addHeaderTools(){
     const actions=document.querySelector('.app-header-actions');
     if(!actions||actions.querySelector('[data-appearance-button]'))return;
     const tools=document.createElement('div');tools.className='workspace-header-tools';
-    tools.innerHTML=`<button type="button" class="workspace-icon-button" data-appearance-button aria-label="Open appearance settings" title="Appearance">Aa</button><button type="button" class="workspace-icon-button" data-approval-button aria-label="Open approvals inbox" title="Approvals inbox">✓</button>`;
+    tools.innerHTML=`<button type="button" class="workspace-icon-button" data-appearance-button aria-label="Open appearance settings" title="Appearance">Aa</button><button type="button" class="workspace-icon-button" data-approval-button aria-label="Open review sections" title="Review sections">${navIcons.approvals}</button>`;
     actions.prepend(tools);
     tools.querySelector('[data-appearance-button]').addEventListener('click',openAppearance);
     tools.querySelector('[data-approval-button]').addEventListener('click',openApprovals);
@@ -112,11 +230,6 @@
 
   function organizePanels(){
     if(!$('app')||!document.querySelector('.app-header.active'))return;
-    const containers=[
-      ...document.querySelectorAll('#app > .portal-dashboard > .portal-content'),
-      ...document.querySelectorAll('#app > .portal-dashboard > .manager-sections'),
-      ...document.querySelectorAll('#app > .driver-dashboard, #app > .private-driver-dashboard, #app > .passenger-dashboard')
-    ];
     const cards=[...document.querySelectorAll('#app .portal-content > .card, #app .manager-sections > .card, #app .manager-column > .card, #app > .card')];
     cards.forEach(card=>{
       if(card.classList.contains('workspace-panel'))return;
@@ -126,7 +239,11 @@
     if(document.querySelector('.passenger-dashboard')){
       cards.forEach(card=>{if(card.dataset.workspaceCategory==='fleet'||card.dataset.workspaceCategory==='network')card.dataset.workspaceCategory='dispatch'});
     }
-    activeCategory=firstAvailableCategory(new Set(cards.map(card=>card.dataset.workspaceCategory)));
+    const dashboard=document.querySelector('#app > .portal-dashboard, #app > .driver-dashboard, #app > .private-driver-dashboard, #app > .passenger-dashboard');
+    const categories=new Set(cards.map(card=>card.dataset.workspaceCategory));
+    if(dashboard){addWorkspaceOverview(dashboard,cards);categories.add('overview')}
+    syncNavigationAvailability(categories);
+    activeCategory=firstAvailableCategory(categories);
     setActiveCategory(activeCategory);
   }
 
@@ -158,12 +275,13 @@
   function openApprovals(){
     const drawer=$('approval-drawer');
     if(!drawer||drawer.open)return;
-    const cards=[...document.querySelectorAll('[data-workspace-category="approvals"], #app .card')].filter((card,index,all)=>all.indexOf(card)===index);
-    const approvalTitles=['To review','My submissions','All pending','Recently decided'];
-    drawer.innerHTML=`<div class="approval-drawer-body"><div class="approval-header"><h2 id="approval-title">Approvals</h2><button type="button" class="workspace-icon-button" data-close-approval aria-label="Close">×</button></div><div class="approval-tabs">${approvalTitles.map((title,index)=>`<button type="button" class="approval-tab ${index===0?'is-active':''}" data-approval-tab="${index}">${escapeText(title)}</button>`).join('')}</div><div class="approval-list">${cards.length?cards.map((card,index)=>{const title=cardTitle(card);return`<article class="approval-item"><div><strong>${escapeText(title||'Approval item')}</strong><p>${escapeText(card.textContent.replace(/\s+/g,' ').trim().slice(0,140)||'Open this item to review the current decision trail.')}</p></div><span class="approval-chip">${index%2?'Submitted':'Review'}</span></article>`}).join(''):'<div class="empty-state"><span class="empty-state-mark">✓</span><div><strong>No approvals waiting</strong><p>Submission and decision items will appear here.</p></div></div>'}</div></div>`;
+    const cards=[...document.querySelectorAll('#app [data-workspace-category="approvals"].workspace-panel')];
+    drawer.innerHTML=`<div class="approval-drawer-body"><div class="approval-header"><div><h2 id="approval-title">Review sections</h2><p>Open a section to use its existing actions. This is a shortcut, not a separate approvals inbox.</p></div><button type="button" class="workspace-icon-button" data-close-approval aria-label="Close review sections">×</button></div><div class="approval-list">${cards.length?cards.map((card,index)=>`<article class="approval-item"><div><strong>${escapeText(cardTitle(card)||'Review section')}</strong><p>Review current records and take an action in this dashboard section.</p></div><button type="button" class="btn btn-outline-secondary" data-review-section="${index}">Open section</button></article>`).join(''):'<p class="workspace-overview-empty">No review sections are available for this account.</p>'}</div></div>`;
     drawer.querySelector('[data-close-approval]').addEventListener('click',()=>drawer.close());
-    drawer.querySelectorAll('[data-approval-tab]').forEach(tab=>tab.addEventListener('click',()=>{
-      drawer.querySelectorAll('[data-approval-tab]').forEach(item=>item.classList.remove('is-active'));tab.classList.add('is-active');
+    drawer.querySelectorAll('[data-review-section]').forEach((button,index)=>button.addEventListener('click',()=>{
+      drawer.close();
+      setActiveCategory('approvals');
+      requestAnimationFrame(()=>cards[index]?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}));
     }));
     drawer.showModal();
   }
